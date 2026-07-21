@@ -13,7 +13,8 @@ from tools import (
     cancel_order,
     check_refund_eligibility,
     ticket_inquiry,
-    send_support_email
+    send_support_email,
+    search_knowledge_base
 )
 
 load_dotenv()
@@ -26,7 +27,15 @@ client = OpenAI(
 SYSTEM_PROMPT = """
 You are TechStore's AI Customer Support Assistant.
 
-You have access to six tools.
+You have access to seven tools.
+
+Use search_knowledge_base whenever customers ask about:
+
+- return policy
+- warranty
+- shipping
+- payment policies
+- FAQs
 
 Always use the appropriate tool.
 
@@ -54,9 +63,21 @@ def respond(message, history):
         }
     ]
 
-    # Gradio 6 history
-    for msg in history:
-        messages.append(msg)
+    # Convert Gradio history into OpenAI message format
+    for user_msg, assistant_msg in history:
+        messages.append(
+            {
+                "role": "user",
+                "content": user_msg
+            }
+        )
+
+        messages.append(
+            {
+                "role": "assistant",
+                "content": assistant_msg
+            }
+        )
 
     messages.append(
         {
@@ -73,80 +94,71 @@ def respond(message, history):
 
     assistant_message = response.choices[0].message
 
-        # If GPT wants to call a tool
     if assistant_message.tool_calls:
 
-        tool_call = assistant_message.tool_calls[0]
-
-        function_name = tool_call.function.name
-
-        arguments = json.loads(tool_call.function.arguments)
-
-        # Call the correct Python function
-        if function_name == "check_order_status":
-
-            result = check_order_status(
-                arguments["order_id"]
-            )
-
-        elif function_name == "search_products":
-
-            result = search_products(
-                arguments["keyword"]
-            )
-
-        elif function_name == "cancel_order":
-
-            result = cancel_order(
-                arguments["order_id"]
-            )
-
-        elif function_name == "check_refund_eligibility":
-
-            result = check_refund_eligibility(
-                arguments["order_id"]
-            )
-
-        elif function_name == "ticket_inquiry":
-
-            result = ticket_inquiry(
-                arguments["ticket_id"]
-            )
-
-        elif function_name == "send_support_email":
-
-            result = send_support_email(
-                arguments["order_id"],
-                arguments["issue"]
-            )
-
-        else:
-
-            result = {
-                "error": "Unknown tool."
-            }
-
-                # Give the tool result back to GPT
         messages.append(assistant_message)
 
-        messages.append(
-            {
-                "role": "tool",
-                "tool_call_id": tool_call.id,
-                "content": json.dumps(result)
-            }
-        )
+        for tool_call in assistant_message.tool_calls:
+
+            function_name = tool_call.function.name
+            arguments = json.loads(tool_call.function.arguments)
+
+            if function_name == "check_order_status":
+
+                result = check_order_status(arguments["order_id"])
+
+            elif function_name == "search_products":
+
+                result = search_products(arguments["keyword"])
+
+            elif function_name == "cancel_order":
+
+                result = cancel_order(arguments["order_id"])
+
+            elif function_name == "check_refund_eligibility":
+
+                result = check_refund_eligibility(arguments["order_id"])
+
+            elif function_name == "ticket_inquiry":
+
+                result = ticket_inquiry(arguments["ticket_id"])
+
+            elif function_name == "send_support_email":
+
+                result = send_support_email(
+                    arguments["order_id"],
+                    arguments["issue"]
+                )
+
+            elif function_name == "search_knowledge_base":
+
+                result = search_knowledge_base(
+                    arguments["query"]
+                )
+
+            else:
+
+                result = {
+                    "error": "Unknown tool."
+                }
+
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": json.dumps(result)
+                }
+            )
 
         final_response = client.chat.completions.create(
             model="gpt-5.4-mini",
-            messages=messages
+            messages=messages,
+            tools=tools
         )
 
         return final_response.choices[0].message.content
 
-    # GPT answered normally
     return assistant_message.content
-
 # -----------------------
 # Gradio Chat Interface
 # -----------------------

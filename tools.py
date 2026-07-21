@@ -1,5 +1,5 @@
 from database import orders, products, tickets
-
+from rag import retrieve_documents
 
 def check_order_status(order_id):
     """
@@ -157,4 +157,15 @@ def send_support_email(order_id, issue):
 
     return {
         "message": "Support email sent successfully."
+    }
+def search_knowledge_base(query):
+    """
+    Search the company knowledge base for policies, FAQs,
+    warranty information, and shipping details.
+    """
+
+    results = retrieve_documents(query)
+
+    return {
+        "results": results
     }

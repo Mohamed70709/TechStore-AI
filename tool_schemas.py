@@ -112,5 +112,25 @@ tools = [
                 "additionalProperties": False
             }
         }
+    },
+{
+    "type": "function",
+    "function": {
+        "name": "search_knowledge_base",
+        "description": "Search the company knowledge base for policies, warranties, shipping information, and FAQs.",
+        "strict": True,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": False
+        }
     }
+}
 ]
